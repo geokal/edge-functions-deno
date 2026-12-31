@@ -31,7 +31,9 @@
   Desktop running. `deno x supabase start` is verified locally with the
   migration and a live authenticated request. `deno x supabase login` and
   `link --project-ref <ref>` are only needed for remote operations such as
-  `functions deploy`.
+  `functions deploy`. This checkout is linked to `qehwhnrwuyabxcikqdsp`
+  (`edge-functions-deno`); migration `20261230234229` is applied and the
+  `restful-tasks` function is deployed (v1, `verify_jwt` enabled).
 - Tasks in `deno.json`: `deno task dev` (direct `deno serve` on port 8000),
   `deno task check`, and `deno task test` (`--allow-env` is required because
   importing `@supabase/server` reads `NODE_ENV`). `deno lint` and
