@@ -28,7 +28,8 @@
   not `npx`.
 - Local Supabase commands (`init`, `start`, `migration new`, `functions serve`)
   need no login or linked project, but `start`/`functions serve` require Docker
-  Desktop running, which it was not during setup. `deno x supabase login` and
+  Desktop running. `deno x supabase start` is verified locally with the
+  migration and a live authenticated request. `deno x supabase login` and
   `link --project-ref <ref>` are only needed for remote operations such as
   `functions deploy`.
 - Tasks in `deno.json`: `deno task dev` (direct `deno serve` on port 8000),

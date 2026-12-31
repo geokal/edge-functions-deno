@@ -270,14 +270,15 @@ tooling, and has a local database migration for `tasks` and its RLS policies.
 
 What works without a Supabase account:
 
-| Capability                                                   | Ready?  | Notes                                                           |
-| ------------------------------------------------------------ | ------- | --------------------------------------------------------------- |
-| Deno start/check/test/lint/fmt                               | Yes     | No DB or credentials required for unit tests                    |
-| Supabase CLI via Deno (`deno x supabase`)                    | Yes     | Pinned as `npm:supabase@3.8.0`                                  |
-| Supabase config + function scaffold                          | Yes     | `supabase/config.jsonc` + `functions/restful-tasks/`            |
-| Local DB migration + RLS policies                            | Yes     | `supabase/migrations/20261230234229_create_tasks.sql`           |
-| `deno x supabase start` / `functions serve`                  | Pending | Start Docker Desktop first; daemon was not running during setup |
-| Remote link / deploy (`link`, `db push`, `functions deploy`) | Pending | Requires `deno x supabase login` and a remote project ref       |
+| Capability                                                   | Ready?     | Notes                                                          |
+| ------------------------------------------------------------ | ---------- | -------------------------------------------------------------- |
+| Deno start/check/test/lint/fmt                               | Yes        | No DB or credentials required for unit tests                   |
+| Supabase CLI via Deno (`deno x supabase`)                    | Yes        | Pinned as `npm:supabase@3.8.0`                                 |
+| Supabase config + function scaffold                          | Yes        | `supabase/config.jsonc` + `functions/restful-tasks/`           |
+| Local DB migration + RLS policies                            | Yes        | `supabase/migrations/20261230234229_create_tasks.sql`          |
+| `deno x supabase start` (local stack + function runtime)     | Yes        | Verified with migration, RLS, and a live authenticated request |
+| `deno x supabase functions serve` (hot reload)               | Not tested | Requires the local stack to be running                         |
+| Remote link / deploy (`link`, `db push`, `functions deploy`) | Pending    | Requires `deno x supabase login` and a remote project ref      |
 
 ### Local database changes
 
