@@ -2,7 +2,8 @@
   "tasks": {
     "dev": "deno serve --watch --allow-net --allow-env supabase/functions/restful-tasks/index.ts",
     "check": "deno check supabase/functions/restful-tasks/index.ts supabase/tests/restful-tasks_test.ts",
-    "test": "deno test --allow-env"
+    "test": "deno test --allow-env",
+    "test:db": "deno x supabase test db"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@1",

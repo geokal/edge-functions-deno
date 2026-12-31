@@ -229,14 +229,20 @@ sequenceDiagram
 
 ```bash
 deno task check      # type-check the function and tests
-deno task test       # run unit tests with --allow-env
+deno task test       # unit tests with mocked Supabase client
+deno task test:db    # pgTAP RLS integration tests (needs local stack running)
 deno lint            # lint
 deno fmt --check     # verify formatting
 ```
 
-Tests mock the Supabase client, so they need no database, network, or
+`deno task test` mocks the Supabase client, so it needs no database, network, or
 credentials. `--allow-env` is required because importing `@supabase/server`
 reads `NODE_ENV` at module load time.
+
+`deno task test:db` runs `supabase/tests/tasks_rls_test.sql` against the local
+database. It creates two users and tasks inside a rolled-back transaction and
+verifies RLS isolation, grants, and the hardened auto-RLS trigger. Start the
+local stack first with `deno x supabase start`.
 
 ## Project layout
 
@@ -257,58 +263,113 @@ reads `NODE_ENV` at module load time.
     │       ├── deno.json              # Function import map
     │       └── index.ts               # Edge Function handler
     ├── migrations/
-    │   └── 20261230234229_create_tasks.sql
+    │   ├── 20261230234229_create_tasks.sql
+    │   └── 20261231091909_harden_rls_auto_enable.sql
     └── tests/
-        └── restful-tasks_test.ts      # Unit tests with mocked client
+        ├── restful-tasks_test.ts      # Unit tests with mocked client
+        └── tasks_rls_test.sql         # pgTAP RLS integration tests
 ```
 
-## Supabase local workflow
+## Supabase workflow
 
-The project is scaffolded using the official Supabase CLI workflow. The function
-lives under `supabase/functions/restful-tasks/`, shares the repo-level Deno
-tooling, and has a local database migration for `tasks` and its RLS policies.
+The project uses the official Supabase CLI layout: config in
+`supabase/config.jsonc`, function in `supabase/functions/restful-tasks/`,
+migrations in `supabase/migrations/`, and Deno unit plus pgTAP integration
+tests.
 
-What works without a Supabase account:
+### Daily operation
 
-| Capability                                                   | Ready?     | Notes                                                           |
-| ------------------------------------------------------------ | ---------- | --------------------------------------------------------------- |
-| Deno start/check/test/lint/fmt                               | Yes        | No DB or credentials required for unit tests                    |
-| Supabase CLI via Deno (`deno x supabase`)                    | Yes        | Pinned as `npm:supabase@3.8.0`                                  |
-| Supabase config + function scaffold                          | Yes        | `supabase/config.jsonc` + `functions/restful-tasks/`            |
-| Local DB migration + RLS policies                            | Yes        | `supabase/migrations/20261230234229_create_tasks.sql`           |
-| `deno x supabase start` (local stack + function runtime)     | Yes        | Verified with migration, RLS, and a live authenticated request  |
-| `deno x supabase functions serve` (hot reload)               | Not tested | Requires the local stack to be running                          |
-| Remote link / deploy (`link`, `db push`, `functions deploy`) | Yes        | Linked to `edge-functions-deno`; migration and function v1 live |
+```bash
+# Local Supabase stack (Docker Desktop must be running)
+deno x supabase start
+deno x supabase functions serve restful-tasks   # optional hot reload
+deno x supabase stop
 
-### Local database changes
+# Direct Deno server (no local DB/Auth)
+deno task dev
+```
 
-Migrations are declarative files applied when the local stack starts or resets:
+### Schema changes and migrations
+
+**SQL migrations in `supabase/migrations/` are the source of truth.** This
+project does not use declarative `supabase/schemas/`. Never edit an
+already-applied migration; create a new one and apply it locally first.
 
 ```bash
 deno x supabase migration new <migration-name>   # create a new empty SQL migration
-deno x supabase start                            # apply migrations and start stack
-deno x supabase db reset                         # rebuild local database from migrations
+# edit the new migration
+deno x supabase migration up                     # apply pending migrations locally
+deno x supabase db reset                         # rebuild local DB from all migrations
+deno x supabase db advisors                      # local security/performance checks
 ```
 
-The initial migration creates `public.tasks`, enables RLS, grants table access
-to `authenticated`, and adds policies scoping rows to `auth.uid()`.
+After local changes:
+
+```bash
+deno task check
+deno task test
+deno task test:db
+deno x supabase db advisors
+```
 
 ### Hosted project
 
-This checkout is linked to `edge-functions-deno` (`qehwhnrwuyabxcikqdsp`). The
-`tasks` migration is applied and the `restful-tasks` function is deployed.
-Remote commands require login:
+This checkout is linked to `edge-functions-deno` (`qehwhnrwuyabxcikqdsp`).
+Migrations `20261230234229` and `20261231091909` are applied and `restful-tasks`
+is deployed with `verify_jwt: true`. Remote commands require login:
 
 ```bash
 deno x supabase login
-deno x supabase db push --dry-run --remote
-deno x supabase functions deploy restful-tasks
+deno x supabase migration list --remote
+deno x supabase db push --dry-run --remote       # preview first
+deno x supabase db push --yes --remote           # after approval
+deno x supabase functions deploy restful-tasks   # after approval
+deno x supabase functions list
 ```
 
-Local development does not require `login` or `link`.
+Local development does not require `login` or `link`. Do not run `config push`
+without reviewing `deno x supabase config diff`; local defaults differ from
+hosted auth, pooler, and storage-vector settings.
 
 Supabase CLI 3.x generates `supabase/config.jsonc` by default. If you prefer
 TOML, run `deno x supabase config convert --to toml`.
+
+### Security baseline
+
+- `public.tasks` has RLS enabled with ownership policies for select, insert,
+  update, and delete, plus explicit grants for `authenticated` and no `anon`.
+- `20261230234229_create_tasks.sql` creates `tasks`;
+  `20261231091909_harden_rls_auto_enable.sql` keeps the `ensure_rls` event
+  trigger auto-enabling RLS on new `public` tables while revoking RPC `EXECUTE`
+  on `public.rls_auto_enable()` from `PUBLIC`, `anon`, `authenticated`, and
+  `service_role`.
+- Hosted security advisors are clean after the hardening migration. The only
+  remaining informational advisor is the unused `tasks_user_id_idx` index, which
+  is expected until real traffic uses it (it supports the RLS `user_id` filter).
+
+### CI and monitoring suggestions
+
+These are recommended next steps, not yet wired into this repo:
+
+1. **GitHub Actions CI on pull requests**
+   - Install Deno and run `deno task check`, `deno task test`, `deno lint`, and
+     `deno fmt --check`.
+   - Run DB tests with Docker available: `deno x supabase start` then
+     `deno task test:db`.
+   - Run `deno x supabase db advisors --fail-on warn` against local DB.
+2. **Controlled hosted deploy job**
+   - Run only on `main` (or manual approval) with `SUPABASE_ACCESS_TOKEN` as a
+     GitHub secret; link with `deno x supabase link --project-ref ...`.
+   - Preview migrations with `deno x supabase db push --dry-run --remote` before
+     pushing; deploy `functions deploy restful-tasks` after checks pass.
+   - Keep `config push` manual and reviewed with `config diff` first.
+3. **Monitoring and alerting**
+   - Review Edge Function logs in Supabase Dashboard or via MCP `query_logs`
+     after deploys; add structured request/error logging without secrets or PII.
+   - Schedule/check project issues/security advisors periodically, and add
+     alerting on function error rate/latency and database health.
+   - Review backups/PITR and rotate publishable/secret keys on a schedule; keep
+     `service_role`/secret keys server-side only.
 
 ## Database expectations
 

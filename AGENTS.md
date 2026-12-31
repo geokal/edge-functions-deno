@@ -1,42 +1,39 @@
 # restful-tasks
 
-- Deno Supabase Edge Function lives at
-  `supabase/functions/restful-tasks/index.ts`; its default export is `{ fetch }`
-  wrapped in `withSupabase({ auth: "user" })`. Use `ctx.supabase` for queries
-  (user-scoped, RLS applies). Keep root `deno.json` and the function's
+- Deno Supabase Edge Function at `supabase/functions/restful-tasks/index.ts`;
+  default export is `{ fetch }` wrapped with `withSupabase({ auth: "user" })`.
+  Use `ctx.supabase` (RLS-scoped). Keep root `deno.json` and
   `supabase/functions/restful-tasks/deno.json` import maps in sync.
-- API: `GET`/`PUT`/`DELETE` `/restful-tasks/:id`, `POST` `/` to create, `GET`
-  `/` to list. All queries hit the `tasks` table. `POST`/`PUT` bodies must be
-  `{ "task": { "name": string, "status": number } }`. Unmatched methods/routes
-  fall through to listing all tasks. Errors return `{ "error": message }` with
-  status 400.
-- Supabase CLI scaffold: `supabase/config.jsonc` (CLI 3.x JSONC), function
-  config in `supabase/functions/restful-tasks/deno.json`, unit tests in
-  `supabase/tests/restful-tasks_test.ts`, and migration
-  `supabase/migrations/20261230234229_create_tasks.sql` creating `public.tasks`
-  with `user_id` default `auth.uid()`, RLS policies, and authenticated grants.
-  Create new migrations with `deno x supabase migration new <name>`; never
-  invent migration filenames.
-- Deno 2.9.9 is installed at `C:\Users\bigbu\.deno\bin\deno.exe`, but the bash
-  shell PATH omits it. Invoke `/c/Users/bigbu/.deno/bin/deno.exe <cmd>` (or add
-  `~/.deno/bin` to PATH).
-- Dependencies live in `deno.json` `imports` (`@supabase/server`,
-  `@supabase/supabase-js`, `@supabase/functions-js`, `@std/assert`, and pinned
-  Supabase CLI `supabase: npm:supabase@3.8.0`) and `deno.lock`. There is no
-  `package.json` or `node_modules`, and no `deno install` step is needed. Run
-  the CLI via `deno x supabase <command>` (e.g. `deno x supabase --version`),
-  not `npx`.
-- Local Supabase commands (`init`, `start`, `migration new`, `functions serve`)
-  need no login or linked project, but `start`/`functions serve` require Docker
-  Desktop running. `deno x supabase start` is verified locally with the
-  migration and a live authenticated request. `deno x supabase login` and
-  `link --project-ref <ref>` are only needed for remote operations such as
-  `functions deploy`. This checkout is linked to `qehwhnrwuyabxcikqdsp`
-  (`edge-functions-deno`); migration `20261230234229` is applied and the
-  `restful-tasks` function is deployed (v1, `verify_jwt` enabled).
-- Tasks in `deno.json`: `deno task dev` (direct `deno serve` on port 8000),
-  `deno task check`, and `deno task test` (`--allow-env` is required because
-  importing `@supabase/server` reads `NODE_ENV`). `deno lint` and
-  `deno fmt --check` pass; `.agents/` is excluded from formatting.
-- `index.ts` exports `handler(req, supabaseClient)` for unit tests with a mocked
-  client; its default export wires `handler` into `withSupabase`.
+- API: `GET`/`PUT`/`DELETE` `/restful-tasks/:id`, `POST` `/` create, `GET` `/`
+  list; table `tasks`; body `{ "task": { "name": string, "status": number } }`;
+  unmatched routes list all; errors `400 { "error": message }`.
+- **Migrations are the schema source of truth** in `supabase/migrations/`; this
+  project does not use declarative `supabase/schemas/`. Never edit applied
+  migrations. Create with `deno x supabase migration new <name>`, apply locally
+  with `deno x supabase migration up` or `deno x supabase db reset`, check with
+  `deno x supabase db advisors`. Existing migrations:
+  `20261230234229_create_tasks.sql` (tasks, RLS, policies, grants, `user_id`
+  index) and `20261231091909_harden_rls_auto_enable.sql` (keeps `ensure_rls`
+  event trigger; revokes RPC execute on `public.rls_auto_enable()` from PUBLIC,
+  anon, authenticated, service_role).
+- Tests: `deno task test` (mock Supabase, no DB) and `deno task test:db` (pgTAP
+  `supabase/tests/tasks_rls_test.sql`; needs `deno x supabase start`).
+  `--allow-env` is required because `@supabase/server` reads `NODE_ENV`.
+  `deno task check`, `deno lint`, `deno fmt --check` pass. `.agents/` is
+  excluded from formatting.
+- Deno 2.9.9 is at `C:\Users\bigbu\.deno\bin\deno.exe`, but bash PATH omits it.
+  Invoke `/c/Users/bigbu/.deno/bin/deno.exe <cmd>` or add `~/.deno/bin` to PATH.
+- No `package.json`/`node_modules`; no `deno install`. Dependencies and pinned
+  Supabase CLI (`supabase: npm:supabase@3.8.0`) live in `deno.json`/`deno.lock`.
+  Run CLI via `deno x supabase <cmd>`, never `npx`.
+- Local stack needs Docker Desktop running (`deno x supabase start` / `stop`);
+  no login/link needed. Hosted project is linked: `edge-functions-deno`
+  (`qehwhnrwuyabxcikqdsp`), both migrations applied, `restful-tasks` deployed
+  (v1, `verify_jwt: true`). Login/link only for remote ops; preview with
+  `deno x supabase db push --dry-run --remote` then push/deploy only after
+  approval. `config diff` shows scaffold defaults; do not `config
+  push`
+  without intentional review.
+- Hosted security advisors are clean; only info finding is unused
+  `tasks_user_id_idx` (expected before traffic; keep for RLS). See `README.md`
+  for daily commands, security baseline, and suggested CI/monitoring steps.
