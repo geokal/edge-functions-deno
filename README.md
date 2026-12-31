@@ -258,9 +258,10 @@ local stack first with `deno x supabase start`.
     ├── config.jsonc                   # Supabase CLI local project config
     ├── README.md                      # Supabase directory notes
     ├── functions/
+    │   ├── deno.json                  # Shared functions import map (VS Code)
     │   └── restful-tasks/
     │       ├── .npmrc                 # Function-level npm config
-    │       ├── deno.json              # Function import map
+    │       ├── deno.json              # Function import map for deployment
     │       └── index.ts               # Edge Function handler
     ├── migrations/
     │   ├── 20261230234229_create_tasks.sql

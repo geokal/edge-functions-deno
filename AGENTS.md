@@ -2,8 +2,10 @@
 
 - Deno Supabase Edge Function at `supabase/functions/restful-tasks/index.ts`;
   default export is `{ fetch }` wrapped with `withSupabase({ auth: "user" })`.
-  Use `ctx.supabase` (RLS-scoped). Keep root `deno.json` and
-  `supabase/functions/restful-tasks/deno.json` import maps in sync.
+  Use `ctx.supabase` (RLS-scoped). Keep root `deno.json`,
+  `supabase/functions/deno.json` (VS Code/shared functions import map), and
+  `supabase/functions/restful-tasks/deno.json` (function deployment map) in
+  sync.
 - API: `GET`/`PUT`/`DELETE` `/restful-tasks/:id`, `POST` `/` create, `GET` `/`
   list; table `tasks`; body `{ "task": { "name": string, "status": number } }`;
   unmatched routes list all; errors `400 { "error": message }`.
